@@ -1,0 +1,136 @@
+import { el, clear, scale, COLORS, powerTicks, toLog10 } from './svg.js';
+import { growth } from '../src/kelly.js';
+
+const widthOf = (svg) => Math.max(300, Math.floor(svg.parentElement.clientWidth));
+
+function axes(svg, { x, y, left, right, top, bottom, xTicks, yTicks, xFmt, yFmt, xTitle, yTitle }) {
+  for (const t of yTicks) {
+    svg.append(el('line', { x1: left, x2: right, y1: y(t), y2: y(t), class: t === 0 ? 'zero-line' : 'tick-line' }));
+    svg.append(el('text', { x: left - 6, y: y(t) + 4, class: 'axis-label', 'text-anchor': 'end' }, yFmt(t)));
+  }
+  for (const t of xTicks) svg.append(el('text', { x: x(t), y: bottom + 16, class: 'axis-label', 'text-anchor': 'middle' }, xFmt(t)));
+  svg.append(el('text', { x: (left + right) / 2, y: bottom + 34, class: 'axis-note', 'text-anchor': 'middle' }, xTitle));
+  svg.append(el('text', { x: 12, y: top - 6, class: 'axis-note' }, yTitle));
+}
+
+// g(f) with every bettor marked on it.
+export function drawGrowth(svg, report, tryF) {
+  const width = widthOf(svg), height = Math.round(Math.min(380, width * 0.62));
+  clear(svg, width, height);
+  const { p, b } = report;
+  const left = 54, right = width - 16, top = 36, bottom = height - 44;
+  const gMax = Math.max(growth(report.kelly, p, b), 0.002);
+  const yMin = -Math.max(gMax * 1.6, 0.01), yMax = gMax * 1.25;
+  const xMax = report.zero ? Math.min(1, report.zero * 1.35) : 1;
+  const x = scale(0, xMax, left, right), y = scale(yMin, yMax, bottom, top);
+  const yTicks = [-gMax, 0, gMax].map((v) => Math.round(v * 1e4) / 1e4);
+  axes(svg, { x, y, left, right, top, bottom, xTicks: [0, 0.25, 0.5, 0.75, 1], yTicks,
+    xFmt: (t) => Math.round(t * 100) + '%', yFmt: (t) => (t * 100).toFixed(2) + '%',
+    xTitle: 'fraction of purse bet each round (f)', yTitle: 'growth per round, g(f) = p ln(1+bf) + (1-p) ln(1-f)' });
+  let d = '';
+  for (let i = 0; i <= 400; i++) {
+    const f = Math.min((i / 400) * xMax, 0.9999);
+    const g = growth(f, p, b);
+    if (g < yMin) { d += `L${x(f)},${bottom} `; break; }
+    d += `${i === 0 ? 'M' : 'L'}${x(f)},${y(g)} `;
+  }
+  svg.append(el('path', { d, class: 'g-curve' }));
+  if (report.zero) {
+    svg.append(el('circle', { cx: x(report.zero), cy: y(0), r: 5, class: 'zero-dot' }));
+    svg.append(el('text', { x: x(report.zero) + 10, y: y(0) - 8, class: 'axis-label', 'text-anchor': 'start' }, 'growth hits zero'));
+  }
+  if (tryF !== null) {
+    const g = growth(tryF, p, b);
+    svg.append(el('line', { x1: x(tryF), x2: x(tryF), y1: top, y2: bottom, class: 'try-line' }));
+    svg.append(el('circle', { cx: x(tryF), cy: g < yMin ? bottom : y(g), r: 6, class: 'try-dot' }));
+  }
+  // bettors: stagger labels vertically so they do not sit on each other
+  report.rows.forEach((r, i) => {
+    const f = Math.min(r.markerF, 1);
+    const g = growth(f, p, b);
+    const off = g < yMin || f > xMax; // off the chart: pinned to the edge
+    const cy = off ? bottom - 12 : y(g);
+    const gm = el('g', { transform: `translate(${Math.min(x(f), right - 10)},${cy})` });
+    gm.append(el('circle', { r: 9, fill: COLORS[r.id], stroke: '#231d14', 'stroke-width': 1.5 }));
+    gm.append(el('text', { y: 4, 'text-anchor': 'middle', class: 'racer-num' }, String(i + 1)));
+    svg.append(gm);
+    if (off) svg.append(el('text', { x: right, y: cy - 14, class: 'axis-label', 'text-anchor': 'end' }, `${r.label} is off the chart`));
+  });
+}
+
+// Median wealth in every parallel world (and a 10-90% band for one chosen bettor).
+export function drawWorlds(svg, report, bandId) {
+  const width = widthOf(svg), height = Math.round(Math.min(380, width * 0.7));
+  clear(svg, width, height);
+  const left = 54, right = width - 14, top = 36, bottom = height - 44;
+  const floor = toLog10(Math.log(report.bustFrac));
+  let lo = floor, hi = 0.3;
+  for (const r of report.rows) for (const k of r.bands) {
+    for (const v of [k.median, k.q90]) if (v !== -Infinity) hi = Math.max(hi, toLog10(v));
+  }
+  const clip = (v) => (v === -Infinity ? lo : Math.max(lo, toLog10(v)));
+  const x = scale(0, report.rounds, left, right), y = scale(lo, hi, bottom, top);
+  axes(svg, { x, y, left, right, top, bottom,
+    xTicks: [0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(t * report.rounds)),
+    yTicks: powerTicks(lo, hi, 5), xFmt: (t) => t, yFmt: (t) => (t === 0 ? 'start' : '\u00d710^' + t),
+    xTitle: `rounds (${report.worlds.toLocaleString()} parallel worlds)`, yTitle: 'median wealth' });
+  const band = report.rows.find((r) => r.id === bandId);
+  if (band) {
+    const up = band.bands.map((k) => `${x(k.round)},${y(clip(k.q90))}`);
+    const dn = band.bands.map((k) => `${x(k.round)},${y(clip(k.q10))}`).reverse();
+    svg.append(el('polygon', { points: up.concat(dn).join(' '), fill: COLORS[band.id], opacity: 0.16 }));
+  }
+  report.rows.forEach((r, i) => {
+    const pts = r.bands.map((k) => `${x(k.round)},${y(clip(k.median))}`).join(' ');
+    svg.append(el('polyline', { points: pts, fill: 'none', stroke: COLORS[r.id], 'stroke-width': r.id === bandId ? 3 : 2, 'stroke-linejoin': 'round' }));
+    const lastK = r.bands[r.bands.length - 1];
+    const gm = el('g', { transform: `translate(${right - 2},${y(clip(lastK.median))})` });
+    gm.append(el('circle', { r: 8, fill: COLORS[r.id], stroke: '#231d14', 'stroke-width': 1.2 }));
+    gm.append(el('text', { y: 3.5, 'text-anchor': 'middle', class: 'racer-num small' }, String(i + 1)));
+    svg.append(gm);
+  });
+}
+
+// Share of worlds still running, with the exact p^n for the all-in bettor.
+export function drawSurvivors(svg, report) {
+  const width = widthOf(svg), height = Math.round(Math.min(340, width * 0.6));
+  clear(svg, width, height);
+  const left = 54, right = width - 14, top = 36, bottom = height - 44;
+  const x = scale(0, report.rounds, left, right), y = scale(0, 1, bottom, top);
+  axes(svg, { x, y, left, right, top, bottom,
+    xTicks: [0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(t * report.rounds)),
+    yTicks: [0, 0.5, 1], xFmt: (t) => t, yFmt: (t) => Math.round(t * 100) + '%',
+    xTitle: 'rounds', yTitle: `worlds not yet down ${Math.round((1 - report.bustFrac) * 1000) / 10}%` });
+  report.rows.forEach((r) => {
+    const pts = r.bands.map((k) => `${x(k.round)},${y(1 - k.bust)}`).join(' ');
+    svg.append(el('polyline', { points: pts, fill: 'none', stroke: COLORS[r.id], 'stroke-width': 2 }));
+  });
+  if (report.rows.some((r) => r.id === 'allin')) {
+    const pts = report.checkpoints.map((n) => `${x(n)},${y(Math.pow(report.p, n))}`).join(' ');
+    svg.append(el('polyline', { points: pts, fill: 'none', stroke: '#231d14', 'stroke-width': 1.5, 'stroke-dasharray': '4 4' }));
+    svg.append(el('text', { x: right - 4, y: y(0.5) , class: 'axis-label', 'text-anchor': 'end' }, 'dashed: exactly p^n'));
+  }
+}
+
+// Posterior mean over the featured world's flips, against the true p.
+export function drawBelief(svg, report, posteriorMean, prior) {
+  const width = widthOf(svg), height = Math.round(Math.min(300, width * 0.55));
+  clear(svg, width, height);
+  const left = 44, right = width - 14, top = 36, bottom = height - 44;
+  const x = scale(0, report.rounds, left, right), y = scale(0.3, 0.9, bottom, top);
+  axes(svg, { x, y, left, right, top, bottom,
+    xTicks: [0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(t * report.rounds)),
+    yTicks: [0.4, 0.5, 0.6, 0.7, 0.8], xFmt: (t) => t, yFmt: (t) => t.toFixed(1),
+    xTitle: 'flips seen', yTitle: 'what the posterior thinks p is' });
+  svg.append(el('line', { x1: left, x2: right, y1: y(report.p), y2: y(report.p), stroke: '#b3231b', 'stroke-width': 1.5, 'stroke-dasharray': '5 4' }));
+  svg.append(el('text', { x: left + 4, y: y(report.p) + 14, class: 'axis-label', 'text-anchor': 'start' }, `true p = ${report.p}`));
+  let wins = 0, raw = '', post = '';
+  for (let n = 0; n <= report.rounds; n++) {
+    if (n > 0) wins += report.flips0[n - 1];
+    const rawV = n === 0 ? 0.5 : wins / n;
+    raw += `${x(n)},${y(Math.min(0.9, Math.max(0.3, rawV)))} `;
+    post += `${x(n)},${y(posteriorMean(prior, wins, n))} `;
+  }
+  svg.append(el('polyline', { points: raw, fill: 'none', stroke: '#b3231b', 'stroke-width': 1.2, opacity: 0.7 }));
+  svg.append(el('polyline', { points: post, fill: 'none', stroke: '#1f6f3e', 'stroke-width': 2.5 }));
+}

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kelly Arena: six bettors, one coin</title>
+<meta name="description" content="Six bettors bet on the same biased coin. Watch the Kelly criterion win the long race, and watch over-betting lose it.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23b3231b'/%3E%3Ctext x='16' y='22' font-size='18' text-anchor='middle' fill='%23efe4c8' font-family='serif' font-weight='bold'%3EK%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="rail" aria-hidden="true"></div>
+
+<header class="masthead">
+  <p class="card-line">Race card &middot; one coin &middot; six bettors &middot; no refunds</p>
+  <h1>Kelly Arena</h1>
+  <p class="lede">I have a coin that lands heads 58% of the time and pays a little better than even money. You would think the way to get rich is to bet big. I put six bettors on that coin and let them race, and the answer is more annoying than that.</p>
+</header>
+
+<main>
+
+<section class="slip" id="slip">
+  <h2>Fill in the slip</h2>
+  <p>Every bettor bets on the same flip, every round. Move anything and the race reruns. The coin wins with probability <b>p</b> and pays <b>b</b> to 1 (bet 1, win b, so b = 1 is even money). Everyone starts with the same purse, call it $100.</p>
+  <form id="controls" onsubmit="return false">
+    <div class="row">
+      <label for="p">Chance of winning, p</label><output id="p-out"></output>
+      <input id="p" type="range" min="0.40" max="0.90" step="0.01" value="0.58">
+    </div>
+    <div class="row">
+      <label for="b">Payout, b to 1</label><output id="b-out"></output>
+      <input id="b" type="range" min="0.2" max="5" step="0.1" value="1.2">
+    </div>
+    <div class="row">
+      <label for="rounds">Rounds</label><output id="rounds-out"></output>
+      <input id="rounds" type="range" min="50" max="1000" step="50" value="300">
+    </div>
+    <div class="row">
+      <label for="worlds">Parallel worlds</label><output id="worlds-out"></output>
+      <input id="worlds" type="range" min="200" max="5000" step="200" value="2000">
+    </div>
+    <div class="row pair">
+      <fieldset>
+        <legend>What the bettors know</legend>
+        <label class="pick"><input type="radio" name="mode" value="known" checked> They know p</label>
+        <label class="pick"><input type="radio" name="mode" value="unknown"> They have to guess p</label>
+      </fieldset>
+      <div>
+        <label for="bust">A bettor is scratched when down</label>
+        <select id="bust">
+          <option value="0.5">50%</option>
+          <option value="0.1">90%</option>
+          <option value="0.01" selected>99%</option>
+        </select>
+      </div>
+    </div>
+    <div class="row" id="prior-row" hidden>
+      <label for="prior">Opening belief about p (a Beta prior, explained below)</label>
+      <select id="prior"></select>
+    </div>
+    <button id="reroll" type="button" class="stamp-btn">Run it again, new coin</button>
+  </form>
+</section>
+
+<section class="tote" aria-label="Tote board">
+  <div class="tote-cell"><span>Edge per $1</span><b id="t-edge">-</b></div>
+  <div class="tote-cell"><span>Kelly bet</span><b id="t-kelly">-</b></div>
+  <div class="tote-cell"><span>Growth at Kelly</span><b id="t-g">-</b></div>
+  <div class="tote-cell"><span>Break-even bet</span><b id="t-zero">-</b></div>
+  <div class="tote-cell"><span>Rounds to double</span><b id="t-double">-</b></div>
+</section>
+<p class="tote-note" id="tote-note"></p>
+
+<section id="race">
+  <h2>The race</h2>
+  <p>This is one world out of the batch. Each racer moves along the track by how much their purse has grown, measured on a log scale (a jump from $100 to $200 is the same distance as $1,000 to $2,000). A racer who gets scratched falls off the track. Drag the slider to scrub.</p>
+  <div class="race-controls">
+    <button id="play" type="button" class="stamp-btn small">Play</button>
+    <input id="scrub" type="range" min="0" max="300" value="0" aria-label="Round">
+    <output id="round-out"></output>
+  </div>
+  <p class="flip-line" id="flip-line" aria-live="off"></p>
+  <div class="chart"><svg id="race-svg" role="img" aria-label="Race track showing each bettor's wealth"></svg></div>
+  <h3>What a thousand worlds say</h3>
+  <p>One race is an anecdote. The table is the same bet in every parallel world, counted. Look at the growth columns: the median growth I measured, and (when the bettors know p) what the formula in the next section says it should be.</p>
+  <div class="table-wrap"><table id="results"></table></div>
+</section>
+
+<section id="curve">
+  <h2>Why Kelly wins: the growth curve</h2>
+  <p>Each round multiplies your purse by (1 + b&middot;f) if you win, or (1 &minus; f) if you lose, where f is the slice of your purse you bet. Over many rounds the multipliers stack up, so what matters is the <b>average of the logs</b>. That average is <b>g(f)</b>, growth per round. Kelly is the f at the top of the hill.</p>
+  <div class="chart"><svg id="growth-svg" role="img" aria-label="Growth rate against fraction bet"></svg></div>
+  <div class="poke">
+    <label for="tryf">Try your own bet size</label>
+    <input id="tryf" type="range" min="0" max="1" step="0.005" value="0.2">
+    <p id="try-read"></p>
+  </div>
+  <p>Notice the hill is lopsided. Betting a bit too little costs you a bit. Betting past Kelly costs you faster, and at about twice Kelly the growth crosses zero: a lot of risk for nothing. Past that you are shrinking on average, even with an edge. That is the line I find hard to believe until I watch it.</p>
+</section>
+
+<section id="parallel">
+  <h2>A few thousand worlds</h2>
+  <p>Here is the median purse in every world at once. Pick a racer to see the middle 80% of outcomes around its line: the top and bottom 10% of worlds are cut off. I am plotting the median, not the average, because one lucky streak drags the average up, and nobody lives in the average world.</p>
+  <div class="poke"><label for="band">Show the spread for</label><select id="band"></select></div>
+  <div class="chart"><svg id="worlds-svg" role="img" aria-label="Median wealth by round"></svg></div>
+</section>
+
+<section id="survive">
+  <h2>Who is still standing</h2>
+  <p>A bettor is scratched when they are down by the amount in the slip's drop-down. The all-in bettor is the extreme case: one loss and it is over, so after n rounds it survives with probability exactly p to the power n. The dashed line is that formula, and the all-in line should sit on it. It heads for zero, whatever p is.</p>
+  <p>Full Kelly is not safe either. In my runs it gets down 90% at some point in roughly 9 worlds out of 100, which is close to the rule of thumb that full Kelly touches a fraction x of its purse with probability about x. Set the drop-down to 90% and look at the green line. Half Kelly almost never does.</p>
+  <div class="chart"><svg id="survive-svg" role="img" aria-label="Share of worlds still running"></svg></div>
+</section>
+
+<section id="unknown">
+  <h2>When you do not know the coin</h2>
+  <p>Everything above cheats: the bettors know p. In real life nobody tells you. So switch the slip to "They have to guess p". Now each bettor sees the flips and has to estimate.</p>
+  <p>The honest way to estimate is a <b>Beta prior</b>: a starting belief written as "pretend I have already seen a wins and c losses". After each flip I add one to wins or losses, and the best guess of p is wins over total. The bettor "Kelly on posterior" bets Kelly using that guess. "Kelly on win rate" skips the prior and trusts the raw count, so after one lucky flip it thinks p is 100% and bets the farm.</p>
+  <div class="chart"><svg id="belief-svg" role="img" aria-label="Estimate of p over time" data-unknown></svg></div>
+  <p id="unknown-read" class="readout"></p>
+  <p>Two things I measured and did not expect. First, betting Kelly on the posterior is the right move when your prior is honest, but at a small edge and a vague prior, half of that bet beats it, because early guesses are noisy and the curve punishes betting too much more than too little. Second, a confident wrong prior costs real money: try "Cocky" with p near 0.52.</p>
+</section>
+
+<section id="notes">
+  <h2>Fine print</h2>
+  <ul>
+    <li>All simulated. No real coin, no real money, and nothing here is betting advice.</li>
+    <li>Wealth starts at 1 and bets are exact fractions, so there is no minimum bet and no rounding. Real bets come in whole dollars.</li>
+    <li>"Flat $5" stakes $5 of a $100 purse every round, so as it wins, the bet shrinks as a share of the purse.</li>
+    <li>Scratched means down by the percentage in the slip. All-in is scratched on its first loss regardless.</li>
+    <li>The math is tested against its own formulas. The tests include broken coins that have to fail. The repo has the details.</li>
+  </ul>
+</section>
+</main>
+
+<footer><p>Built by one person with a coin and too much free time. Source on GitHub.</p></footer>
+<script type="module" src="ui/main.js"></script>
+</body>
+</html>
