@@ -154,3 +154,4 @@ body:not(.unknown-mode) #belief-svg { display: none; }
 [hidden] { display: none !important; }
 a { color: var(--stamp); }
 footer a { color: #f4ead0; }
+.key { display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; font-size: .9rem; }

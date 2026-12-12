@@ -124,6 +124,7 @@ function renderStatic() {
   renderTable(r);
   drawWorlds($('worlds-svg'), r, $('band').value);
   drawSurvivors($('survive-svg'), r);
+  $('survive-key').innerHTML = r.rows.map((row, i) => `<span><span class="dot" style="background:${COLORS[row.id]}">${i + 1}</span> ${row.label}: ${pct(1 - row.bands.at(-1).bust, 0)} left</span>`).join(' ');
   if (r.mode === 'unknown') {
     drawBelief($('belief-svg'), r, posteriorMean, PRIORS[r.priorKey] || PRIORS.flat);
     renderUnknown(r);

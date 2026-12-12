@@ -1,4 +1,4 @@
-import { el, clear, scale, COLORS, powerTicks, toLog10 } from './svg.js';
+import { tickLabel, el, clear, scale, COLORS, powerTicks, toLog10 } from './svg.js';
 import { growth } from '../src/kelly.js';
 
 const widthOf = (svg) => Math.max(300, Math.floor(svg.parentElement.clientWidth));
@@ -10,7 +10,7 @@ function axes(svg, { x, y, left, right, top, bottom, xTicks, yTicks, xFmt, yFmt,
   }
   for (const t of xTicks) svg.append(el('text', { x: x(t), y: bottom + 16, class: 'axis-label', 'text-anchor': 'middle' }, xFmt(t)));
   svg.append(el('text', { x: (left + right) / 2, y: bottom + 34, class: 'axis-note', 'text-anchor': 'middle' }, xTitle));
-  svg.append(el('text', { x: 12, y: top - 6, class: 'axis-note' }, yTitle));
+  svg.append(el('text', { x: 12, y: top - 16, class: 'axis-note' }, yTitle));
 }
 
 // g(f) with every bettor marked on it.
@@ -84,7 +84,7 @@ export function drawWorlds(svg, report, bandId) {
   const x = scale(0, report.rounds, left, right), y = scale(lo, hi, bottom, top);
   axes(svg, { x, y, left, right, top, bottom,
     xTicks: [0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(t * report.rounds)),
-    yTicks: powerTicks(lo, hi, 5), xFmt: (t) => t, yFmt: (t) => (t === 0 ? 'start' : '\u00d710^' + t),
+    yTicks: powerTicks(lo, hi, 5), xFmt: (t) => t, yFmt: tickLabel,
     xTitle: `rounds (${report.worlds.toLocaleString()} parallel worlds)`, yTitle: 'median wealth' });
   const band = report.rows.find((r) => r.id === bandId);
   if (band) {
@@ -120,7 +120,7 @@ export function drawSurvivors(svg, report) {
   if (report.rows.some((r) => r.id === 'allin')) {
     const pts = report.checkpoints.map((n) => `${x(n)},${y(Math.pow(report.p, n))}`).join(' ');
     svg.append(el('polyline', { points: pts, fill: 'none', stroke: '#231d14', 'stroke-width': 1.5, 'stroke-dasharray': '4 4' }));
-    svg.append(el('text', { x: right - 4, y: y(0.5) , class: 'axis-label', 'text-anchor': 'end' }, 'dashed: exactly p^n'));
+    svg.append(el('text', { x: right - 4, y: y(0.5) , class: 'axis-label', 'text-anchor': 'end' }, 'dashed: exactly pⁿ'));
   }
 }
 
