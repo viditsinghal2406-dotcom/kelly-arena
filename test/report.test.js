@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runReport } from '../src/report.js';
 import { growth } from '../src/kelly.js';
+import { medianSlack } from '../src/stats.js';
 
 const base = { p: 0.6, b: 1, rounds: 400, worlds: 1500, seed: 5, bustFrac: 0.01, priorKey: 'flat' };
 
@@ -10,7 +11,11 @@ test('report: what the table shows matches g(f) for the proportional bettors', (
   for (const id of ['full', 'half', 'quarter', 'fixed10']) {
     const row = r.rows.find((x) => x.id === id);
     const simG = row.medianLog / r.rounds, theory = growth(row.markerF, r.p, r.b);
-    assert.ok(Math.abs(simG - theory) < 0.004, `${id}: ${simG} vs ${theory}`);
+    // Per-world growth is a binomial count of wins times a fixed gap, so its SD is known exactly.
+    const f = row.markerF, gap = Math.abs(Math.log1p(r.b * f) - Math.log1p(-f));
+    const seMean = (gap * Math.sqrt(r.p * (1 - r.p) / r.rounds)) / Math.sqrt(r.worlds);
+    const tol = 4 * 1.2533 * seMean + medianSlack(f, r.b, r.rounds);
+    assert.ok(Math.abs(simG - theory) < tol, `${id}: ${simG} vs ${theory}, tol ${tol}`);
   }
   assert.equal(r.rows.find((x) => x.id === 'allin').bust, 1);
 });

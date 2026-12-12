@@ -66,7 +66,7 @@
   <div class="tote-cell"><span>Edge per $1</span><b id="t-edge">-</b></div>
   <div class="tote-cell"><span>Kelly bet</span><b id="t-kelly">-</b></div>
   <div class="tote-cell"><span>Growth at Kelly</span><b id="t-g">-</b></div>
-  <div class="tote-cell"><span>Break-even bet</span><b id="t-zero">-</b></div>
+  <div class="tote-cell"><span>Zero-growth bet</span><b id="t-zero">-</b></div>
   <div class="tote-cell"><span>Rounds to double</span><b id="t-double">-</b></div>
 </section>
 <p class="tote-note" id="tote-note"></p>
@@ -81,7 +81,7 @@
   </div>
   <p class="flip-line" id="flip-line" aria-live="off"></p>
   <div class="chart"><svg id="race-svg" role="img" aria-label="Race track showing each bettor's wealth"></svg></div>
-  <h3>What a thousand worlds say</h3>
+  <h3>What the parallel worlds say</h3>
   <p>One race is an anecdote. The table is the same bet in every parallel world, counted. Look at the growth columns: the median growth I measured, and (when the bettors know p) what the formula in the next section says it should be.</p>
   <div class="table-wrap"><table id="results"></table></div>
 </section>
@@ -99,7 +99,7 @@
 </section>
 
 <section id="parallel">
-  <h2>A few thousand worlds</h2>
+  <h2>Every world at once</h2>
   <p>Here is the median purse in every world at once. Pick a racer to see the middle 80% of outcomes around its line: the top and bottom 10% of worlds are cut off. I am plotting the median, not the average, because one lucky streak drags the average up, and nobody lives in the average world.</p>
   <div class="poke"><label for="band">Show the spread for</label><select id="band"></select></div>
   <div class="chart"><svg id="worlds-svg" role="img" aria-label="Median wealth by round"></svg></div>
@@ -107,18 +107,26 @@
 
 <section id="survive">
   <h2>Who is still standing</h2>
-  <p>A bettor is scratched when they are down by the amount in the slip's drop-down. The all-in bettor is the extreme case: one loss and it is over, so after n rounds it survives with probability exactly p to the power n. The dashed line is that formula, and the all-in line should sit on it. It heads for zero, whatever p is.</p>
+  <p>A bettor is scratched when they are down by the amount in the slip's drop-down. The all-in bettor is the extreme case: one loss and it is over, so after n rounds it survives with probability exactly p to the power n. The dashed line is that formula, and the all-in line should sit on it. It heads for zero, whatever p is. (That bettor only exists when everyone knows p. In the guessing mode below there is no all-in bettor, so no dashed line.)</p>
   <p>Full Kelly is not safe either. In my runs it gets down 90% at some point in roughly 9 worlds out of 100, which is close to the rule of thumb that full Kelly touches a fraction x of its purse with probability about x. Set the drop-down to 90% and look at the green line. Half Kelly almost never does.</p>
   <div class="chart"><svg id="survive-svg" role="img" aria-label="Share of worlds still running"></svg></div>
 </section>
 
 <section id="unknown">
   <h2>When you do not know the coin</h2>
-  <p>Everything above cheats: the bettors know p. In real life nobody tells you. So switch the slip to "They have to guess p". Now each bettor sees the flips and has to estimate.</p>
-  <p>The honest way to estimate is a <b>Beta prior</b>: a starting belief written as "pretend I have already seen a wins and c losses". After each flip I add one to wins or losses, and the best guess of p is wins over total. The bettor "Kelly on posterior" bets Kelly using that guess. "Kelly on win rate" skips the prior and trusts the raw count, so after one lucky flip it thinks p is 100% and bets the farm.</p>
+  <p>Everything above cheats: the bettors know p. In real life nobody tells you. In the guessing mode each bettor sees the flips and has to estimate p.</p>
+  <p>The honest way to estimate is a <b>Beta prior</b>: a starting belief written as "pretend I have already seen a wins and c losses". After each flip I add one to wins or losses. The <b>posterior</b> is just that belief after the flips so far, and its mean, wins over total, is the best single guess of p. A <b>sd</b> is a standard deviation: how far off the guess typically is, which shrinks as flips pile in.</p>
+  <p>Five bettors guess. "Knows p" cheats as a yardstick. "Kelly on win rate" skips the prior and trusts the raw count, so after one lucky flip it thinks p is 100% and bets the farm. "Kelly on posterior" bets Kelly on the posterior mean. "Half Kelly on posterior" bets half of that. "Kelly on posterior minus 1 sd" bets Kelly on a guess one sd more pessimistic.</p>
+  <div class="poke">
+    <button id="to-unknown" type="button" class="stamp-btn small">Switch the slip to guessing</button>
+    <div class="row"><label for="p2">Chance of winning, p</label><output id="p2-out"></output><input id="p2" type="range" min="0.40" max="0.90" step="0.01" value="0.58"></div>
+    <label for="prior2">Opening belief</label>
+    <select id="prior2"></select>
+  </div>
   <div class="chart"><svg id="belief-svg" role="img" aria-label="Estimate of p over time" data-unknown></svg></div>
   <p id="unknown-read" class="readout"></p>
-  <p>Two things I measured and did not expect. First, betting Kelly on the posterior is the right move when your prior is honest, but at a small edge and a vague prior, half of that bet beats it, because early guesses are noisy and the curve punishes betting too much more than too little. Second, a confident wrong prior costs real money: try "Cocky" with p near 0.52.</p>
+  <p>What I measured, and pinned in tests: the raw win-rate bettor goes bust in at least p of the worlds, because one opening win makes it bet everything until the first loss. Knowing p beats guessing it. And a confident wrong prior costs the posterior bettor real money against a flat one.</p>
+  <p>On whether to shrink the bet: if the coin really were drawn from your prior (an honest prior), Kelly on the posterior mean is the best you can do. Bet size does not change what you learn, because the flips come whether or not you bet, so being greedy each round is optimal over many rounds too. A fixed 0.52 coin is not a draw from a flat prior, though. In my test at p = 0.52, b = 1 (even money) with 100 flips and a flat prior, half Kelly on the posterior beat full Kelly on it. I did not test the page's default settings, so I will not claim that holds there. Try it with the slider.</p>
 </section>
 
 <section id="notes">
@@ -128,12 +136,12 @@
     <li>Wealth starts at 1 and bets are exact fractions, so there is no minimum bet and no rounding. Real bets come in whole dollars.</li>
     <li>"Flat $5" stakes $5 of a $100 purse every round, so as it wins, the bet shrinks as a share of the purse.</li>
     <li>Scratched means down by the percentage in the slip. All-in is scratched on its first loss regardless.</li>
-    <li>The math is tested against its own formulas. The tests include broken coins that have to fail. The repo has the details.</li>
+    <li>The math is tested against its own formulas. The tests include broken coins that have to fail. <a href="https://github.com/viditsinghal2406-dotcom/kelly-arena">The repo</a> has the details.</li>
   </ul>
 </section>
 </main>
 
-<footer><p>Built by one person with a coin and too much free time. Source on GitHub.</p></footer>
+<footer><p>Built by one person with a coin and too much free time. <a href="https://github.com/viditsinghal2406-dotcom/kelly-arena">Source on GitHub</a>.</p></footer>
 <script type="module" src="ui/main.js"></script>
 </body>
 </html>

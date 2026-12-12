@@ -52,3 +52,12 @@ test('posterior mean is (a + wins) / (a + b + flips)', () => {
   close(posteriorMean({ a: 2, b: 3 }, 4, 10), 6 / 15);
   close(posteriorMean({ a: 1, b: 1 }, 0, 0), 0.5);
 });
+
+import { quantile } from '../src/stats.js';
+test('quantile: -Infinity (busted) neighbours do not produce NaN', () => {
+  const s = Float64Array.from([-Infinity, 1, 2, 3]);
+  assert.equal(quantile(s, 0.2), -Infinity);   // between -Infinity and 1
+  assert.equal(quantile(s, 0), -Infinity);
+  assert.equal(quantile(s, 1), 3);
+  close(quantile(s, 0.5), 1.5);
+});

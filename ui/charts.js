@@ -44,17 +44,29 @@ export function drawGrowth(svg, report, tryF) {
     svg.append(el('line', { x1: x(tryF), x2: x(tryF), y1: top, y2: bottom, class: 'try-line' }));
     svg.append(el('circle', { cx: x(tryF), cy: g < yMin ? bottom : y(g), r: 6, class: 'try-dot' }));
   }
-  // bettors: stagger labels vertically so they do not sit on each other
+  // Markers sit on the curve. Close neighbours get lifted up a step on a thin leader so numbers do not stack.
+  // Anything past the right edge or below the plot is listed in the corner instead.
+  const placed = [], offList = [];
   report.rows.forEach((r, i) => {
     const f = Math.min(r.markerF, 1);
     const g = growth(f, p, b);
-    const off = g < yMin || f > xMax; // off the chart: pinned to the edge
-    const cy = off ? bottom - 12 : y(g);
-    const gm = el('g', { transform: `translate(${Math.min(x(f), right - 10)},${cy})` });
-    gm.append(el('circle', { r: 9, fill: COLORS[r.id], stroke: '#231d14', 'stroke-width': 1.5 }));
-    gm.append(el('text', { y: 4, 'text-anchor': 'middle', class: 'racer-num' }, String(i + 1)));
+    if (g < yMin || f > xMax) { offList.push(`${i + 1} ${r.label}`); return; }
+    placed.push({ i, r, px: x(f), py: y(g) });
+  });
+  placed.sort((a, b2) => a.px - b2.px);
+  placed.forEach((m, k) => {
+    let level = 0;
+    for (let q = 0; q < k; q++) if (Math.abs(placed[q].px - m.px) < 22) level = Math.max(level, placed[q].level + 1);
+    m.level = level;
+    const lift = level * 22;
+    if (lift) svg.append(el('line', { x1: m.px, x2: m.px, y1: m.py, y2: m.py - lift, stroke: '#231d14', 'stroke-width': 1 }));
+    const gm = el('g', { transform: `translate(${m.px},${m.py - lift})` });
+    gm.append(el('circle', { r: 9, fill: COLORS[m.r.id], stroke: '#231d14', 'stroke-width': 1.5 }));
+    gm.append(el('text', { y: 4, 'text-anchor': 'middle', class: 'racer-num' }, String(m.i + 1)));
     svg.append(gm);
-    if (off) svg.append(el('text', { x: right, y: cy - 14, class: 'axis-label', 'text-anchor': 'end' }, `${r.label} is off the chart`));
+  });
+  offList.forEach((label, k) => {
+    svg.append(el('text', { x: right, y: top + 12 + k * 16, class: 'axis-label', 'text-anchor': 'end' }, `${label}: off the chart`));
   });
 }
 
@@ -122,14 +134,14 @@ export function drawBelief(svg, report, posteriorMean, prior) {
     xTicks: [0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(t * report.rounds)),
     yTicks: [0.4, 0.5, 0.6, 0.7, 0.8], xFmt: (t) => t, yFmt: (t) => t.toFixed(1),
     xTitle: 'flips seen', yTitle: 'what the posterior thinks p is' });
-  svg.append(el('line', { x1: left, x2: right, y1: y(report.p), y2: y(report.p), stroke: '#b3231b', 'stroke-width': 1.5, 'stroke-dasharray': '5 4' }));
+  svg.append(el('line', { x1: left, x2: right, y1: y(report.p), y2: y(report.p), stroke: '#231d14', 'stroke-width': 1.5, 'stroke-dasharray': '5 4' }));
   svg.append(el('text', { x: left + 4, y: y(report.p) + 14, class: 'axis-label', 'text-anchor': 'start' }, `true p = ${report.p}`));
   let wins = 0, raw = '', post = '';
   for (let n = 0; n <= report.rounds; n++) {
     if (n > 0) wins += report.flips0[n - 1];
     const rawV = n === 0 ? 0.5 : wins / n;
     raw += `${x(n)},${y(Math.min(0.9, Math.max(0.3, rawV)))} `;
-    post += `${x(n)},${y(posteriorMean(prior, wins, n))} `;
+    post += `${x(n)},${y(Math.min(0.9, Math.max(0.3, posteriorMean(prior, wins, n))))} `;
   }
   svg.append(el('polyline', { points: raw, fill: 'none', stroke: '#b3231b', 'stroke-width': 1.2, opacity: 0.7 }));
   svg.append(el('polyline', { points: post, fill: 'none', stroke: '#1f6f3e', 'stroke-width': 2.5 }));

@@ -3,6 +3,7 @@ export function quantile(sorted, q) {
   const pos = q * (sorted.length - 1);
   const lo = Math.floor(pos), hi = Math.ceil(pos);
   if (sorted[lo] === sorted[hi]) return sorted[lo];
+  if (sorted[lo] === -Infinity) return -Infinity; // interpolating from -Infinity would give NaN
   return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
 }
 

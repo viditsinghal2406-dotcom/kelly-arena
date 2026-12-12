@@ -152,3 +152,5 @@ body:not(.unknown-mode) #belief-svg { display: none; }
   * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
 [hidden] { display: none !important; }
+a { color: var(--stamp); }
+footer a { color: #f4ead0; }

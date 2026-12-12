@@ -50,16 +50,21 @@ function run(p, rounds, prior, worlds = 4000) {
   return simulate({ p, b: 1, rounds, worlds, seed: 3, bettors: UNKNOWN_BETTORS, prior, bustFrac: 0.01 });
 }
 const idx = Object.fromEntries(UNKNOWN_BETTORS.map((x, i) => [x.id, i]));
-function pairedZ(sim, i, j) { // mean (flooredLog_i - flooredLog_j) / SE, same worlds
-  const a = Array.from(cpSlice(sim, i, 1), (x) => Math.max(x, floor));
-  const b = Array.from(cpSlice(sim, j, 1), (x) => Math.max(x, floor));
+// mean (flooredLog_i in simA - flooredLog_j in simB) / SE. Same seed means the same flips in every world.
+function pairedZ2(simA, i, simB, j) {
+  const a = Array.from(cpSlice(simA, i, 1), (x) => Math.max(x, floor));
+  const b = Array.from(cpSlice(simB, j, 1), (x) => Math.max(x, floor));
   const d = a.map((x, k) => x - b[k]);
   return mean(d) / se(d);
 }
+const pairedZ = (sim, i, j) => pairedZ2(sim, i, sim, j);
 
-test('unknown edge, p = 0.55, flat prior, 100 flips: raw win-rate Kelly busts in over a third of worlds, Bayes Kelly in none', () => {
+test('unknown edge, p = 0.55, flat prior, 100 flips: raw win-rate Kelly busts in at least p of worlds, Bayes Kelly in none', () => {
+  // One opening win makes the win rate 100%, so Kelly bets everything until the first loss.
+  // So the bust probability is at least P(opening win) = p, up to a hair for runs that never lose.
   const s = run(0.55, 100, PRIORS.flat);
-  assert.ok(bustFractionAt(s, idx.raw, 100) > 0.33);
+  const seBin = Math.sqrt(0.55 * 0.45 / s.worlds);
+  assert.ok(bustFractionAt(s, idx.raw, 100) >= 0.55 - 4 * seBin);
   assert.equal(bustFractionAt(s, idx.post, 100), 0);
 });
 test('unknown edge: knowing p beats estimating it, in the same worlds, by many standard errors', () => {
@@ -71,19 +76,20 @@ test('unknown edge, p = 0.52, flat prior, 100 flips: half Kelly on the posterior
   const s = run(0.52, 100, PRIORS.flat);
   assert.ok(pairedZ(s, idx.posthalf, idx.post) > 4);
 });
-test('unknown edge, p = 0.52, cocky prior (sure it is 60%): even the posterior mean is hurt, oracle wins by far', () => {
-  const s = run(0.52, 500, PRIORS.cocky);
-  assert.ok(pairedZ(s, idx.oracle, idx.post) > 4);
-  assert.ok(mean(Array.from(cpSlice(s, idx.post, 1), (x) => Math.max(x, floor))) < mean(Array.from(cpSlice(s, idx.oracle, 1), (x) => Math.max(x, floor))));
+test('unknown edge, p = 0.52, 500 flips, same flips: a cocky wrong prior costs the posterior bettor against a flat prior', () => {
+  const flat = run(0.52, 500, PRIORS.flat), cocky = run(0.52, 500, PRIORS.cocky);
+  assert.ok(pairedZ2(flat, idx.post, cocky, idx.post) > 4);
 });
-test('control: the comparison cannot tell a bettor from itself', () => {
+test('control: the harness does not simply favour timid bettors (p = 0.6, 1000 flips: full beats half on the posterior)', () => {
+  const s = simulate({ p: 0.6, b: 1, rounds: 1000, worlds: 4000, seed: 3, bettors: UNKNOWN_BETTORS, prior: PRIORS.flat, bustFrac: 0.01 });
+  assert.ok(pairedZ(s, idx.post, idx.posthalf) > 4);
+});
+test('control: the same bettor in two different seeds is not separated by the comparison', () => {
   const s = run(0.55, 100, PRIORS.flat);
-  assert.equal(pairedZ(s, idx.post, idx.post) || 0, 0);
-  // Two different seeds of the same bettor: z should be small, not a large systematic gap.
   const t = simulate({ p: 0.55, b: 1, rounds: 100, worlds: 4000, seed: 4, bettors: UNKNOWN_BETTORS, prior: PRIORS.flat, bustFrac: 0.01 });
-  const diff = mean(Array.from(cpSlice(s, idx.post, 1), (x) => Math.max(x, floor))) - mean(Array.from(cpSlice(t, idx.post, 1), (x) => Math.max(x, floor)));
-  const noise = Math.hypot(se(Array.from(cpSlice(s, idx.post, 1), (x) => Math.max(x, floor))), se(Array.from(cpSlice(t, idx.post, 1), (x) => Math.max(x, floor))));
-  assert.ok(Math.abs(diff) < 4 * noise);
+  const a = Array.from(cpSlice(s, idx.post, 1), (x) => Math.max(x, floor));
+  const b = Array.from(cpSlice(t, idx.post, 1), (x) => Math.max(x, floor));
+  assert.ok(Math.abs(mean(a) - mean(b)) < 4 * Math.hypot(se(a), se(b)));
 });
 
 // ----- Drawdown: full Kelly touches x of its starting purse with probability about x -----

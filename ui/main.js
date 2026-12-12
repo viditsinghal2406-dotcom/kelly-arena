@@ -16,13 +16,25 @@ try {
   worker = new Worker(new URL('../src/worker.js', import.meta.url), { type: 'module' });
 } catch { worker = null; }
 
+// Every request carries an id and waits in `pending`, so a slow run can never swallow a newer one.
+const pending = new Map();
+if (worker) {
+  worker.onmessage = (e) => {
+    const job = pending.get(e.data.id);
+    if (job) { pending.delete(e.data.id); job.resolve(e.data); }
+  };
+  worker.onerror = () => {
+    worker = null;
+    for (const [id, job] of pending) job.resolve({ id, report: runReport(job.config) });
+    pending.clear();
+  };
+}
+
 function compute(config) {
   return new Promise((resolve) => {
     const id = ++state.runId;
-    const fallback = () => resolve({ id, report: runReport(config) });
-    if (!worker) return fallback();
-    worker.onmessage = (e) => resolve(e.data);
-    worker.onerror = () => { worker = null; fallback(); };
+    if (!worker) return resolve({ id, report: runReport(config) });
+    pending.set(id, { resolve, config });
     worker.postMessage({ id, config });
   });
 }
@@ -41,6 +53,7 @@ function schedule() { clearTimeout(timer); timer = setTimeout(run, 200); }
 async function run() {
   const config = readConfig();
   $('p-out').textContent = config.p.toFixed(2);
+  $('p2-out').textContent = config.p.toFixed(2);
   $('b-out').textContent = config.b.toFixed(1) + ' to 1';
   $('rounds-out').textContent = config.rounds;
   $('worlds-out').textContent = config.worlds.toLocaleString();
@@ -102,7 +115,7 @@ function renderUnknown(r) {
   const raw = rowOf('raw'), post = rowOf('post');
   $('unknown-read').textContent =
     `In these ${r.worlds.toLocaleString()} worlds the win-rate bettor is scratched in ${pct(raw.bust, 0)} of them, ` +
-    `the posterior bettor in ${pct(post.bust, 0)}. The red line is the raw win rate in the featured world; the green line is the posterior mean with the "${prior.label.split(':')[0]}" prior.`;
+    `the posterior bettor in ${pct(post.bust, 0)}. In the chart, the thin red line is the raw win rate in the featured world, the thick green line is the posterior mean with the "${prior.label.split(':')[0]}" prior, and the dashed ink line is the true p.`;
 }
 
 function renderStatic() {
@@ -169,11 +182,17 @@ function play() {
 function stop() { state.playing = false; $('play').textContent = reduced.matches ? 'Jump to finish' : 'Play'; }
 
 // ---- wiring ----
-for (const key of Object.keys(PRIORS)) $('prior').append(new Option(PRIORS[key].label, key));
-$('prior').value = 'flat';
+for (const key of Object.keys(PRIORS)) { $('prior').append(new Option(PRIORS[key].label, key)); $('prior2').append(new Option(PRIORS[key].label, key)); }
+$('prior').value = 'flat'; $('prior2').value = 'flat';
+// the section's own controls mirror the slip's
+for (const [a, b] of [['p', 'p2'], ['prior', 'prior2']]) {
+  $(a).addEventListener('input', () => { $(b).value = $(a).value; });
+  $(b).addEventListener('input', () => { $(a).value = $(b).value; schedule(); });
+}
+$('to-unknown').addEventListener('click', () => { document.querySelector('input[name=mode][value=unknown]').click(); });
 for (const id of ['p', 'b', 'rounds', 'worlds', 'bust', 'prior']) $(id).addEventListener('input', schedule);
 for (const radio of document.querySelectorAll('input[name=mode]')) radio.addEventListener('change', schedule);
-$('reroll').addEventListener('click', () => { state.seed += 1; run(); });
+$('reroll').addEventListener('click', () => { state.seed += 1; schedule(); });
 $('play').addEventListener('click', () => { if (state.playing) stop(); else play(); });
 $('scrub').addEventListener('input', () => { stop(); setRound(+$('scrub').value); });
 $('tryf').addEventListener('input', renderTry);
