@@ -1,11 +1,12 @@
 import { el, clear, scale, COLORS, fmtMult, powerTicks, tickLabel, toLog10 } from './svg.js';
 
-const LANE = 54;
 
 // The track. x is log-wealth, so equal distances are equal multiples. Busted racers fall off.
 export function drawRace(svg, report, round) {
   const width = Math.max(300, Math.floor(svg.parentElement.clientWidth));
   const rows = report.rows;
+  // lanes squeeze together when the screen is short, so the whole field stays in view
+  const LANE = Math.max(40, Math.min(54, Math.floor((innerHeight * 0.85 - 52) / rows.length)));
   const padL = 14, padR = 14, top = 10;
   const height = top + rows.length * LANE + 42;
   clear(svg, width, height);

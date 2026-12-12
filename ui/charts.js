@@ -2,6 +2,8 @@ import { tickLabel, el, clear, scale, COLORS, powerTicks, toLog10 } from './svg.
 import { growth } from '../src/kelly.js';
 
 const widthOf = (svg) => Math.max(300, Math.floor(svg.parentElement.clientWidth));
+// Width sets the ideal height; a narrow chart still gets `min`, a short screen caps it.
+const heightOf = (width, ratio, min, max) => Math.round(Math.min(max, Math.max(min, width * ratio), Math.max(220, innerHeight * 0.82)));
 
 function axes(svg, { x, y, left, right, top, bottom, xTicks, yTicks, xFmt, yFmt, xTitle, yTitle }) {
   for (const t of yTicks) {
@@ -15,12 +17,12 @@ function axes(svg, { x, y, left, right, top, bottom, xTicks, yTicks, xFmt, yFmt,
 
 // g(f) with every bettor marked on it.
 export function drawGrowth(svg, report, tryF) {
-  const width = widthOf(svg), height = Math.round(Math.min(380, width * 0.62));
+  const width = widthOf(svg), height = heightOf(width, 0.62, 340, 380);
   clear(svg, width, height);
   const { p, b } = report;
   const left = 54, right = width - 16, top = 36, bottom = height - 44;
   const gMax = Math.max(growth(report.kelly, p, b), 0.002);
-  const yMin = -Math.max(gMax * 1.6, 0.01), yMax = gMax * 1.25;
+  const yMin = -Math.max(gMax * 1.6, 0.01), yMax = gMax * (width < 500 ? 1.9 : 1.25); // headroom for stacked markers on a phone
   const xMax = report.zero ? Math.min(1, report.zero * 1.35) : 1;
   const x = scale(0, xMax, left, right), y = scale(yMin, yMax, bottom, top);
   const yTicks = [-gMax, 0, gMax].map((v) => Math.round(v * 1e4) / 1e4);
@@ -37,7 +39,7 @@ export function drawGrowth(svg, report, tryF) {
   svg.append(el('path', { d, class: 'g-curve' }));
   if (report.zero) {
     svg.append(el('circle', { cx: x(report.zero), cy: y(0), r: 5, class: 'zero-dot' }));
-    svg.append(el('text', { x: x(report.zero) + 10, y: y(0) - 8, class: 'axis-label', 'text-anchor': 'start' }, 'growth hits zero'));
+    svg.append(el('text', { x: x(report.zero) + (x(report.zero) + 120 > right ? -10 : 10), y: y(0) + (x(report.zero) + 120 > right ? 18 : -8), class: 'axis-label', 'text-anchor': x(report.zero) + 120 > right ? 'end' : 'start' }, 'growth hits zero'));
   }
   if (tryF !== null) {
     const g = growth(tryF, p, b);
@@ -72,7 +74,7 @@ export function drawGrowth(svg, report, tryF) {
 
 // Median wealth in every parallel world (and a 10-90% band for one chosen bettor).
 export function drawWorlds(svg, report, bandId) {
-  const width = widthOf(svg), height = Math.round(Math.min(380, width * 0.7));
+  const width = widthOf(svg), height = heightOf(width, 0.7, 280, 380);
   clear(svg, width, height);
   const left = 54, right = width - 14, top = 36, bottom = height - 44;
   const floor = toLog10(Math.log(report.bustFrac));
@@ -105,7 +107,7 @@ export function drawWorlds(svg, report, bandId) {
 
 // Share of worlds still running, with the exact p^n for the all-in bettor.
 export function drawSurvivors(svg, report) {
-  const width = widthOf(svg), height = Math.round(Math.min(340, width * 0.6));
+  const width = widthOf(svg), height = heightOf(width, 0.6, 260, 340);
   clear(svg, width, height);
   const left = 54, right = width - 14, top = 36, bottom = height - 44;
   const x = scale(0, report.rounds, left, right), y = scale(0, 1, bottom, top);
@@ -126,7 +128,7 @@ export function drawSurvivors(svg, report) {
 
 // Posterior mean over the featured world's flips, against the true p.
 export function drawBelief(svg, report, posteriorMean, prior) {
-  const width = widthOf(svg), height = Math.round(Math.min(300, width * 0.55));
+  const width = widthOf(svg), height = heightOf(width, 0.55, 240, 300);
   clear(svg, width, height);
   const left = 44, right = width - 14, top = 36, bottom = height - 44;
   const x = scale(0, report.rounds, left, right), y = scale(0.3, 0.9, bottom, top);
